@@ -35,7 +35,7 @@
 #define  DART_T8110_PARAMS4_NSID_MASK		(0x1ff << 0)
 #define DART_T8110_TLB_CMD		0x0080
 #define  DART_T8110_TLB_CMD_BUSY		BIT(31)
-#define  DART_T8110_TLB_CMD_FLUSH_ALL		BIT(8)
+#define  DART_T8110_TLB_CMD_FLUSH_SID		BIT(8)
 #define DART_T8110_ERROR		0x0100
 #define DART_T8110_ERROR_MASK		0x0104
 #define DART_T8110_ERROR_ADDR_LO	0x0170
@@ -103,13 +103,17 @@ static void apple_dart_t8020_flush_tlb(struct apple_dart_priv *priv)
 
 static void apple_dart_t8110_flush_tlb(struct apple_dart_priv *priv)
 {
+	int sid;
+
 	dsb();
 
-	writel(DART_T8110_TLB_CMD_FLUSH_ALL,
-	       priv->base + DART_T8110_TLB_CMD_FLUSH_ALL);
-	while (readl(priv->base + DART_T8110_TLB_CMD) &
-	       DART_T8110_TLB_CMD_BUSY)
-		continue;
+	for (sid = 0; sid < priv->nsid; sid++) {
+		writel(DART_T8110_TLB_CMD_FLUSH_SID | sid,
+		       priv->base + DART_T8110_TLB_CMD);
+		while (readl(priv->base + DART_T8110_TLB_CMD) &
+		       DART_T8110_TLB_CMD_BUSY)
+			continue;
+	}
 }
 
 static dma_addr_t apple_dart_map(struct udevice *dev, void *addr, size_t size)
@@ -275,7 +279,7 @@ static int apple_dart_probe(struct udevice *dev)
 	priv->flush_tlb(priv);
 
 	/* Enable all streams. */
-	for (i = 0; i < priv->nsid / 32; i++)
+	for (i = 0; i < DIV_ROUND_UP(priv->nsid, 32); i++)
 		writel(~0, priv->base + DART_SID_ENABLE(priv, i));
 
 	/* Enable translations. */
