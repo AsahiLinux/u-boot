@@ -79,6 +79,10 @@ int dev_iommu_enable(struct udevice *dev)
 	const struct iommu_ops *ops;
 	int i, count, ret = 0;
 
+#if CONFIG_IS_ENABLED(PCI)
+	if (!dev_has_ofnode(dev) && device_is_on_pci_bus(dev))
+		return dev_pci_iommu_enable(dev);
+#endif
 	if (!dev_has_ofnode(dev))
 		return 0;
 
