@@ -583,8 +583,11 @@ static int usb_kbd_probe_dev(struct usb_device *dev, unsigned int ifnum)
 	if (usb_get_report(dev, iface->desc.bInterfaceNumber,
 			   1, 0, data->new, USB_KBD_BOOT_REPORT_SIZE) < 0) {
 #else
-	if (usb_int_msg(dev, data->intpipe, data->new, data->intpktsize,
-			data->intinterval, false) < 0) {
+	/* Keep keyboards sending no reports while idle. Reject real errors. */
+	int ret = usb_int_msg(dev, data->intpipe, data->new, data->intpktsize,
+			      data->intinterval, false);
+
+	if (ret < 0 && ret != -ETIMEDOUT) {
 #endif
 		printf("Failed to get keyboard state from device %04x:%04x\n",
 		       dev->descriptor.idVendor, dev->descriptor.idProduct);
